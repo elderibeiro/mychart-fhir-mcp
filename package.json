@@ -1,0 +1,38 @@
+{
+  "name": "mychart-fhir-mcp",
+  "version": "0.1.0",
+  "description": "Self-hosted MCP server and CLI that reads your own Epic MyChart record through patient-authorized SMART on FHIR (read-only).",
+  "type": "module",
+  "license": "Apache-2.0",
+  "engines": {
+    "node": ">=22"
+  },
+  "bin": {
+    "mychart-fhir": "./dist/cli.js",
+    "mychart-fhir-mcp": "./dist/mcp.js"
+  },
+  "files": [
+    "dist",
+    "README.md",
+    "LICENSE",
+    "SECURITY.md",
+    "CONTRIBUTING.md",
+    "config.example.json"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit && tsc -p tsconfig.test.json --noEmit",
+    "test": "tsx --test test/*.test.ts",
+    "start": "node dist/mcp.js",
+    "verify:public": "tsx scripts/verify-public-endpoints.ts"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.32.2",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@types/node": "^22.19.1",
+    "tsx": "^4.21.0",
+    "typescript": "^5.9.3"
+  }
+}

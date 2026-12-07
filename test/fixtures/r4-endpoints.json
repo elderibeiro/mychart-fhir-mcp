@@ -1,0 +1,34 @@
+{
+  "resourceType": "Bundle",
+  "type": "collection",
+  "timestamp": "2026-12-06T21:17:53Z",
+  "entry": [
+    {
+      "resource": {
+        "resourceType": "Endpoint",
+        "id": "nm",
+        "status": "active",
+        "name": "Northwestern Medicine",
+        "address": "https://nmepicproxy.nm.org/FHIR-PRD/api/FHIR/R4/"
+      }
+    },
+    {
+      "resource": {
+        "resourceType": "Endpoint",
+        "id": "ns",
+        "status": "active",
+        "name": "NorthShore University Health System",
+        "address": "https://haiku.northshore.org/Interconnect-FHIR/api/FHIR/R4/"
+      }
+    },
+    {
+      "resource": {
+        "resourceType": "Endpoint",
+        "id": "inactive",
+        "status": "off",
+        "name": "Closed System",
+        "address": "https://closed.example/api/FHIR/R4"
+      }
+    }
+  ]
+}

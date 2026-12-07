@@ -1,0 +1,26 @@
+node_modules/
+dist/
+coverage/
+*.tsbuildinfo
+
+.env
+.env.*
+*.local.json
+
+# Local configuration, tokens, and directory cache. Never commit these.
+config.json
+mychart-fhir.config.json
+.mychart-fhir/
+*.enc
+master.key
+vault.json
+
+# Exports contain health data once you run them against a real chart.
+export/
+*.export.json
+*.mychart.json
+
+# Editor and OS
+.DS_Store
+*.log
+npm-debug.log*

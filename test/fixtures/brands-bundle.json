@@ -1,0 +1,99 @@
+{
+  "resourceType": "Bundle",
+  "type": "collection",
+  "timestamp": "2026-12-06T03:00:03Z",
+  "entry": [
+    {
+      "fullUrl": "urn:uuid:ep-northwestern",
+      "resource": {
+        "resourceType": "Endpoint",
+        "id": "ep-northwestern",
+        "status": "active",
+        "address": "https://nmepicproxy.nm.org/FHIR-PRD/api/FHIR/R4",
+        "name": "Northwestern Medicine"
+      }
+    },
+    {
+      "fullUrl": "urn:uuid:ep-endeavor-nch",
+      "resource": {
+        "resourceType": "Endpoint",
+        "id": "ep-endeavor-nch",
+        "status": "active",
+        "address": "https://epicprdproxy.nch.org/prd-fhir/api/FHIR/R4/",
+        "name": "Endeavor Health"
+      }
+    },
+    {
+      "fullUrl": "urn:uuid:ep-northshore",
+      "resource": {
+        "resourceType": "Endpoint",
+        "id": "ep-northshore",
+        "status": "active",
+        "address": "https://epicproxy.et0431.epichosted.com/FHIRProxyPRD/HOME/api/FHIR/R4",
+        "name": "Endeavor Health – NorthShore University HealthSystem"
+      }
+    },
+    {
+      "fullUrl": "urn:uuid:ep-dstu2",
+      "resource": {
+        "resourceType": "Endpoint",
+        "id": "ep-dstu2",
+        "status": "active",
+        "address": "https://example.test/api/FHIR/DSTU2",
+        "name": "Ignore DSTU2"
+      }
+    },
+    {
+      "fullUrl": "urn:uuid:brand-northwestern",
+      "resource": {
+        "resourceType": "Organization",
+        "id": "brand-northwestern",
+        "name": "Northwestern Medicine",
+        "address": [
+          { "city": "Chicago", "state": "IL" },
+          { "state": "IN" }
+        ],
+        "endpoint": [{ "reference": "urn:uuid:ep-northwestern" }]
+      }
+    },
+    {
+      "fullUrl": "urn:uuid:brand-endeavor",
+      "resource": {
+        "resourceType": "Organization",
+        "id": "brand-endeavor",
+        "name": "Endeavor Health",
+        "address": [{ "city": "Arlington Heights", "state": "IL" }],
+        "endpoint": [{ "reference": "urn:uuid:ep-endeavor-nch" }]
+      }
+    },
+    {
+      "fullUrl": "urn:uuid:brand-northshore",
+      "resource": {
+        "resourceType": "Organization",
+        "id": "brand-northshore",
+        "name": "Endeavor Health – NorthShore University HealthSystem",
+        "address": [{ "city": "Evanston", "state": "IL" }],
+        "endpoint": [{ "reference": "urn:uuid:ep-northshore" }]
+      }
+    },
+    {
+      "fullUrl": "urn:uuid:facility-evanston",
+      "resource": {
+        "resourceType": "Organization",
+        "id": "facility-evanston",
+        "name": "Endeavor Health Evanston Hospital",
+        "address": [{ "city": "Evanston", "state": "IL" }],
+        "partOf": { "reference": "urn:uuid:brand-northshore" }
+      }
+    },
+    {
+      "fullUrl": "urn:uuid:brand-dstu2",
+      "resource": {
+        "resourceType": "Organization",
+        "id": "brand-dstu2",
+        "name": "DSTU2 Only",
+        "endpoint": [{ "reference": "urn:uuid:ep-dstu2" }]
+      }
+    }
+  ]
+}

@@ -1,0 +1,10 @@
+{
+  "sandboxClientId": "",
+  "productionClientId": "",
+  "redirectUri": "http://127.0.0.1:8787/callback",
+  "authMode": "confidential",
+  "tokenAuthMethod": "client_secret_basic",
+  "directoryUrl": "https://open.epic.com/Endpoints/Brands",
+  "fallbackDirectoryUrl": "https://open.epic.com/Endpoints/R4",
+  "directoryMaxAgeHours": 168
+}
