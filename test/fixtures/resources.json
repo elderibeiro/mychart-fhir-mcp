@@ -1,0 +1,160 @@
+{
+  "observation": {
+    "resourceType": "Observation",
+    "id": "lab-1",
+    "status": "final",
+    "category": [
+      {
+        "coding": [
+          {
+            "system": "http://terminology.hl7.org/CodeSystem/observation-category",
+            "code": "laboratory",
+            "display": "Laboratory"
+          }
+        ]
+      }
+    ],
+    "code": {
+      "coding": [
+        {
+          "system": "http://loinc.org",
+          "code": "718-7",
+          "display": "Hemoglobin"
+        }
+      ],
+      "text": "Hemoglobin"
+    },
+    "effectiveDateTime": "2026-11-02T15:04:00Z",
+    "issued": "2026-11-02T16:00:00Z",
+    "valueQuantity": {
+      "value": 13.4,
+      "unit": "g/dL",
+      "system": "http://unitsofmeasure.org",
+      "code": "g/dL"
+    },
+    "interpretation": [
+      {
+        "coding": [
+          { "code": "N", "display": "Normal" }
+        ]
+      }
+    ],
+    "referenceRange": [
+      {
+        "low": { "value": 12.0, "unit": "g/dL" },
+        "high": { "value": 16.0, "unit": "g/dL" }
+      }
+    ]
+  },
+  "vital": {
+    "resourceType": "Observation",
+    "id": "vital-1",
+    "status": "final",
+    "category": [
+      { "coding": [{ "code": "vital-signs", "display": "Vital Signs" }] }
+    ],
+    "code": { "text": "Blood pressure" },
+    "effectiveDateTime": "2026-10-01",
+    "component": [
+      {
+        "code": { "text": "Systolic" },
+        "valueQuantity": { "value": 118, "unit": "mmHg" }
+      },
+      {
+        "code": { "text": "Diastolic" },
+        "valueQuantity": { "value": 76, "unit": "mmHg" }
+      }
+    ]
+  },
+  "medication": {
+    "resourceType": "MedicationRequest",
+    "id": "med-1",
+    "status": "active",
+    "intent": "order",
+    "medicationCodeableConcept": {
+      "text": "Example tablet 10 mg",
+      "coding": [{ "system": "http://www.nlm.nih.gov/research/umls/rxnorm", "code": "000000", "display": "Example tablet" }]
+    },
+    "authoredOn": "2026-11-15",
+    "requester": { "display": "Example Clinician" },
+    "dosageInstruction": [{ "text": "Take 1 tablet daily" }]
+  },
+  "condition": {
+    "resourceType": "Condition",
+    "id": "cond-1",
+    "clinicalStatus": { "text": "Active" },
+    "code": { "text": "Example condition" },
+    "category": [{ "coding": [{ "code": "problem-list-item" }] }],
+    "onsetDateTime": "2020-01-01",
+    "recordedDate": "2026-11-20"
+  },
+  "allergy": {
+    "resourceType": "AllergyIntolerance",
+    "id": "allergy-1",
+    "code": { "text": "Example pollen" },
+    "clinicalStatus": { "text": "Active" },
+    "criticality": "low",
+    "category": ["environment"],
+    "recordedDate": "2026-09-01",
+    "reaction": [{ "manifestation": [{ "text": "Sneezing" }] }]
+  },
+  "immunization": {
+    "resourceType": "Immunization",
+    "id": "imm-1",
+    "status": "completed",
+    "vaccineCode": { "text": "Example vaccine" },
+    "occurrenceDateTime": "2026-08-01"
+  },
+  "procedure": {
+    "resourceType": "Procedure",
+    "id": "proc-1",
+    "status": "completed",
+    "code": { "text": "Example procedure" },
+    "performedDateTime": "2026-07-04"
+  },
+  "encounter": {
+    "resourceType": "Encounter",
+    "id": "enc-1",
+    "status": "finished",
+    "class": { "code": "AMB", "display": "ambulatory" },
+    "type": [{ "text": "Office visit" }],
+    "period": { "start": "2026-11-02", "end": "2026-11-02" },
+    "serviceProvider": { "display": "Example Clinic" }
+  },
+  "report": {
+    "resourceType": "DiagnosticReport",
+    "id": "rep-1",
+    "status": "final",
+    "code": { "text": "Example panel" },
+    "effectiveDateTime": "2026-11-02",
+    "conclusion": "Example narrative",
+    "result": [{ "display": "Hemoglobin" }]
+  },
+  "document": {
+    "resourceType": "DocumentReference",
+    "id": "doc-1",
+    "status": "current",
+    "type": { "text": "Progress note" },
+    "category": [{ "coding": [{ "code": "clinical-note" }] }],
+    "date": "2026-11-03",
+    "description": "Example note",
+    "author": [{ "display": "Example Clinician" }],
+    "content": [
+      {
+        "attachment": {
+          "contentType": "text/html",
+          "url": "https://fhir.example.test/api/FHIR/R4/Binary/note-1"
+        }
+      }
+    ]
+  },
+  "patient": {
+    "resourceType": "Patient",
+    "id": "patient-1",
+    "name": [{ "text": "Example Patient" }],
+    "birthDate": "1980-01-01",
+    "gender": "unknown",
+    "address": [{ "line": ["do-not-copy"], "city": "Hidden" }],
+    "telecom": [{ "system": "phone", "value": "555-0100" }]
+  }
+}
