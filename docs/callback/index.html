@@ -1,0 +1,130 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <meta name="robots" content="noindex, nofollow">
+  <meta http-equiv="Cache-Control" content="no-store">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-25U+wtGyO2Q8VHEbj6kXZiUKDMs1ucl88AololP6iOg='; style-src 'sha256-ozvy34Zk/4+43LT+OsZIbjjIi8YdHIKI/9wmkxkJwJQ='; img-src 'none'; connect-src 'none'; object-src 'none'; frame-src 'none'; worker-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'">
+  <title>MyChart sign-in</title>
+  <style>
+    :root { color-scheme: light dark; }
+    body { font-family: system-ui, sans-serif; margin: 2rem; line-height: 1.45; max-width: 40rem; }
+    textarea { width: 100%; box-sizing: border-box; }
+    button { margin-top: 0.75rem; }
+    pre { overflow: auto; }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>MyChart sign-in</h1>
+    <p id="lead">Returning to the connector on this computer…</p>
+    <p id="error" hidden></p>
+    <section id="fallback" hidden>
+      <p id="fallback-lead"></p>
+      <p>Copy the callback URL and run this in a terminal:</p>
+      <pre>mychart-fhir connect --callback-url &lt;url&gt;</pre>
+      <label for="callback-url">Callback URL</label>
+      <textarea id="callback-url" readonly rows="5"></textarea>
+      <button type="button" id="copy">Copy callback URL</button>
+      <p id="copy-status" role="status"></p>
+      <p>This page stores nothing. The authorization code is single-use and expires quickly. The PKCE verifier and client secret stay on your computer.</p>
+    </section>
+    <noscript>
+      <p>JavaScript is off, so this page cannot forward the sign-in. Copy the full address from the address bar and run mychart-fhir connect --callback-url with that URL.</p>
+    </noscript>
+  </main>
+  <script>
+(function () {
+  // Port convention: a state ending in .p<port> (port 1..65535) selects the loopback port.
+  // Any other state uses 8787. The browser is only sent to http://127.0.0.1:<port>/callback.
+  function relayPort(value) {
+    var match = /\.p([0-9]{1,5})$/.exec(value);
+    if (!match) return 8787;
+    var port = parseInt(match[1], 10);
+    if (port < 1 || port > 65535) return 8787;
+    return port;
+  }
+
+  function loopbackUrl(port, authCode, authState) {
+    var query = new URLSearchParams();
+    query.set("code", authCode);
+    query.set("state", authState);
+    var raw = "http://127.0.0.1:" + String(port) + "/callback?" + query.toString();
+    var parsed;
+    try {
+      parsed = new URL(raw);
+    } catch (ignored) {
+      return "";
+    }
+    var parsedPort = parsed.port ? parseInt(parsed.port, 10) : 80;
+    if (parsed.protocol !== "http:" || parsed.hostname !== "127.0.0.1") return "";
+    if (parsed.pathname !== "/callback" || parsedPort !== port) return "";
+    if (parsed.username || parsed.password) return "";
+    return parsed.href;
+  }
+
+  var params = new URLSearchParams(window.location.search);
+  var code = params.get("code") || "";
+  var state = params.get("state") || "";
+  var error = params.get("error") || "";
+  var errorDescription = params.get("error_description") || "";
+  var originalUrl = window.location.href;
+  window.history.replaceState(null, "", window.location.pathname + window.location.hash);
+
+  var lead = document.getElementById("lead");
+  var errorNode = document.getElementById("error");
+  var fallback = document.getElementById("fallback");
+  var fallbackLead = document.getElementById("fallback-lead");
+  var callbackField = document.getElementById("callback-url");
+  var copyStatus = document.getElementById("copy-status");
+
+  function showFallback(message) {
+    lead.textContent = "Sign-in did not return to the connector.";
+    fallback.hidden = false;
+    fallbackLead.textContent = message;
+    callbackField.value = originalUrl;
+  }
+
+  document.getElementById("copy").addEventListener("click", function () {
+    var value = callbackField.value;
+    callbackField.focus();
+    callbackField.select();
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(value).then(function () {
+        copyStatus.textContent = "Copied.";
+      }, function () {
+        copyStatus.textContent = "Select the callback URL and copy it.";
+      });
+    } else {
+      copyStatus.textContent = "Select the callback URL and copy it.";
+    }
+  });
+
+  if (error) {
+    lead.textContent = "MyChart did not authorize this app.";
+    errorNode.hidden = false;
+    errorNode.textContent = errorDescription ? (error + ": " + errorDescription) : error;
+    return;
+  }
+
+  if (!code || !state) {
+    showFallback("This redirect did not include a code and state from MyChart.");
+    return;
+  }
+
+  var target = loopbackUrl(relayPort(state), code, state);
+  if (!target) {
+    showFallback("The connector could not build a loopback callback on 127.0.0.1.");
+    return;
+  }
+
+  window.setTimeout(function () {
+    showFallback("The browser did not open the connector on this computer.");
+  }, 1500);
+  window.location.assign(target);
+})();
+  </script>
+</body>
+</html>

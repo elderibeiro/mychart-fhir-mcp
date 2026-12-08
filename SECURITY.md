@@ -22,6 +22,7 @@ Disconnect deletes the local tokens. If the SMART configuration advertises `revo
 - `state` is 32 random bytes and checked with a constant-time compare.
 - The built-in redirect listener binds `127.0.0.1` only and accepts a single matching callback.
 - The listener's HTML page does not echo the authorization code.
+- Production sign-in can use the static page at `docs/callback/index.html`, published with GitHub Pages. The page forwards `code` and `state` to `http://127.0.0.1` and stores nothing. It makes no network requests and loads no third-party scripts. The PKCE verifier and the client secret stay on the computer that started sign-in. Epic's authorization code is single-use and short-lived. The listener still checks `state` before the token request.
 - Client secrets are read from the `MYCHART_FHIR_CLIENT_SECRET` environment variable or from stdin. They are not accepted as command-line arguments.
 - The access token is sent only to the FHIR host it was issued for. Paging links on another host are refused.
 - FHIR requests are GET searches and reads. The client has no write method.

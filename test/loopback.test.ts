@@ -2,6 +2,25 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { listenForAuthorizationCode } from "../src/auth/loopback.js";
 
+test("loopback listener accepts a state that carries the relay port", async () => {
+  const state = "abcDEF123_xyz-00.p8799";
+  const server = listenForAuthorizationCode({
+    redirectUri: "http://127.0.0.1:0/callback",
+    expectedState: state,
+    timeoutMs: 5_000,
+  });
+  const port = await server.address;
+  try {
+    const response = await fetch(
+      `http://127.0.0.1:${port}/callback?code=relay-code&state=${encodeURIComponent(state)}`,
+    );
+    assert.equal(response.status, 200);
+    assert.deepEqual(await server.callback, { code: "relay-code" });
+  } finally {
+    server.close();
+  }
+});
+
 test("loopback listener accepts the matching state and rejects a mismatch", async () => {
   const server = listenForAuthorizationCode({
     redirectUri: "http://127.0.0.1:0/callback",

@@ -87,6 +87,8 @@ test("CLI help and org search run offline", async () => {
   try {
     assert.equal(await run(["help"], { home }), 0);
     assert.match(output, /whats-new/);
+    assert.match(output, /fetch patient/);
+    assert.match(output, /--callback-url/);
     output = "";
     assert.equal(await run(["orgs", "search", "NorthShore"], { home, fetchImpl: async () => { throw new Error("offline"); } }), 0);
     assert.match(output, /et0431\.epichosted\.com/);

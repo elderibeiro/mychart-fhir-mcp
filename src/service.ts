@@ -2,7 +2,7 @@ import { chmod, mkdir, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { spawn } from "node:child_process";
 import { AppError } from "./errors.js";
-import { clientIdFor, loadConfig } from "./config.js";
+import { clientIdFor, loadConfig, redirectUriFor, relayLoopbackPort } from "./config.js";
 import { indexIsStale, loadIndex, refreshIndex } from "./directory/cache.js";
 import { findOrganization, searchOrganizations } from "./directory/search.js";
 import {
@@ -13,7 +13,13 @@ import {
   buildAuthorizeUrl,
 } from "./auth/oauth.js";
 import { listenForAuthorizationCode, type LoopbackWait } from "./auth/loopback.js";
-import { createPkce, randomState } from "./auth/pkce.js";
+import { createPkce } from "./auth/pkce.js";
+import {
+  authorizationStatesMatch,
+  parseAuthorizationCallback,
+  planLoopbackListen,
+  stateForRedirect,
+} from "./auth/redirect.js";
 import { assertReadOnlyScope, buildScope } from "./scopes.js";
 import { loadMasterKey } from "./store/key.js";
 import { publicConnection, readVault, updateVault } from "./store/vault.js";
@@ -97,8 +103,10 @@ export async function beginConnect(
   if (smart.codeChallengeMethods.length > 0 && !smart.codeChallengeMethods.includes("S256")) {
     throw new AppError("This Epic endpoint does not advertise PKCE S256.", "AUTH");
   }
+  const redirectUri = redirectUriFor(session.config, organization.environment);
+  const plan = planLoopbackListen(redirectUri, relayLoopbackPort(session.config));
   const { verifier, challenge: _challenge } = createPkce();
-  const state = randomState();
+  const state = stateForRedirect(plan.relay, plan.port);
   const pending: PendingAuth = {
     state,
     codeVerifier: verifier,
@@ -106,7 +114,7 @@ export async function beginConnect(
     orgName: organization.name,
     fhirBaseUrl: organization.fhirBaseUrl,
     environment: organization.environment,
-    redirectUri: session.config.redirectUri,
+    redirectUri,
     tokenEndpoint: smart.tokenEndpoint,
     revocationEndpoint: smart.revocationEndpoint,
     clientId,
@@ -122,7 +130,7 @@ export async function beginConnect(
   const authorizationUrl = buildAuthorizeUrl({
     authorizationEndpoint: smart.authorizationEndpoint,
     clientId,
-    redirectUri: session.config.redirectUri,
+    redirectUri,
     scope,
     state,
     codeVerifier: verifier,
@@ -130,18 +138,18 @@ export async function beginConnect(
   });
 
   activeLoopback?.close();
-  const loopback = canListen(session.config.redirectUri)
-    ? listenForAuthorizationCode({
-        redirectUri: session.config.redirectUri,
-        expectedState: state,
-        timeoutMs: options.timeoutMs ?? 600_000,
-      })
-    : undefined;
+  const loopback = listenForAuthorizationCode({
+    redirectUri: plan.listenUri,
+    expectedState: state,
+    timeoutMs: options.timeoutMs ?? 600_000,
+  });
   activeLoopback = loopback;
-  const completion = finishFromCode(ctx, pending, loopback?.callback).finally(() => {
+  const completion = finishFromCode(ctx, pending, loopback.callback).finally(() => {
     if (activeLoopback === loopback) activeLoopback = undefined;
   });
   activeCompletion = completion;
+  completion.catch(() => undefined);
+  await loopback.address;
   if (options.openBrowser !== false) {
     const open = ctx.openUrl ?? openBrowser;
     await open(authorizationUrl).catch(() => undefined);
@@ -150,7 +158,6 @@ export async function beginConnect(
     const connection = await completion;
     return { authorizationUrl, organization, status: "connected", connection };
   }
-  completion.catch(() => undefined);
   return { authorizationUrl, organization, status: "waiting" };
 }
 
@@ -159,18 +166,15 @@ export async function completeConnect(ctx: AppContext, callbackUrl: string): Pro
   const vault = await readVault(ctx.home, session.key);
   const pending = vault.pending;
   if (!pending) throw new AppError("There is no sign-in in progress. Start connect again.", "AUTH");
-  const url = new URL(callbackUrl);
-  const state = url.searchParams.get("state") ?? "";
-  const code = url.searchParams.get("code") ?? "";
-  const error = url.searchParams.get("error");
-  if (error) {
-    throw new AppError(url.searchParams.get("error_description") || error, "AUTH");
+  const parsed = parseAuthorizationCallback(callbackUrl);
+  if (parsed.error) {
+    throw new AppError(parsed.errorDescription || parsed.error, "AUTH");
   }
-  if (state !== pending.state || !code) {
+  if (!authorizationStatesMatch(parsed.state, pending.state) || !parsed.code) {
     throw new AppError("The callback URL did not match the sign-in that was started.", "AUTH");
   }
   activeLoopback?.close();
-  return exchangePending(ctx, pending, code);
+  return exchangePending(ctx, pending, parsed.code);
 }
 
 export async function connectionStatus(ctx: AppContext): Promise<{
@@ -375,7 +379,7 @@ async function finishFromCode(
 ): Promise<PublicConnection> {
   if (!codePromise) {
     throw new AppError(
-      "This redirect URI is not a loopback URL, so paste the callback URL into complete_connect.",
+      "The loopback listener did not start. Paste the callback URL into connect --callback-url.",
       "CONFIG",
     );
   }
@@ -386,7 +390,8 @@ async function finishFromCode(
     const message = error instanceof Error ? error.message : String(error);
     const session = await openSession(ctx);
     await updateVault(ctx.home, session.key, (vault) => {
-      if (vault.pending?.state === pending.state) vault.pending = undefined;
+      if (vault.pending?.state !== pending.state) return;
+      vault.pending = undefined;
       vault.lastAuthError = { message, at: new Date().toISOString() };
     });
     throw error;
@@ -578,15 +583,6 @@ function clampLimit(limit: number | undefined): number {
     throw new AppError("limit must be an integer from 1 to 200.", "CONFIG");
   }
   return limit;
-}
-
-function canListen(redirectUri: string): boolean {
-  try {
-    const url = new URL(redirectUri);
-    return url.protocol === "http:" && (url.hostname === "127.0.0.1" || url.hostname === "localhost");
-  } catch {
-    return false;
-  }
 }
 
 async function openSession(ctx: AppContext): Promise<Session> {

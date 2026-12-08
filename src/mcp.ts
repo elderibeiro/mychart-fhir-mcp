@@ -62,7 +62,7 @@ export function createMcpServer(ctx: AppContext = { home: dataHome() }): McpServ
     {
       title: "Start MyChart sign-in",
       description:
-        "Start a standalone SMART on FHIR patient launch for one organization. Opens the health system's own MyChart page in a browser when possible and listens on the loopback redirect. Read-only scopes only. The access token is stored encrypted on this machine. Call connection_status after the patient finishes signing in, or pass wait=true to block until then.",
+        "Start a standalone SMART on FHIR patient launch for one organization. Opens the health system's own MyChart page in a browser when possible. A loopback redirect is received directly. An https redirect is forwarded by the static callback page to the loopback listener in this process. Read-only scopes only. The access token is stored encrypted on this machine. Call connection_status after the patient finishes signing in, or pass wait=true to block until then.",
       inputSchema: {
         organizationId: z.string().describe("Id from search_organizations, or epic-sandbox."),
         wait: z.boolean().optional().describe("Wait until MyChart redirects back. Defaults to false so the authorization URL can be shown first."),
@@ -79,7 +79,7 @@ export function createMcpServer(ctx: AppContext = { home: dataHome() }): McpServ
     {
       title: "Complete MyChart sign-in from a callback URL",
       description:
-        "Finish sign-in by pasting the full redirect URL (it contains a one-time code and the state value). Use this when the redirect is an https URL the built-in listener cannot receive.",
+        "Finish sign-in by pasting the full redirect URL (it contains a one-time code and the state value). Accepts the loopback URL or the https Pages callback URL.",
       inputSchema: {
         callbackUrl: z.string().describe("The full redirect URL from the browser address bar after MyChart signs in."),
       },

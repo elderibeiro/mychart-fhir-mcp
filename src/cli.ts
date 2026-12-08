@@ -1,14 +1,16 @@
 #!/usr/bin/env node
 import { pathToFileURL } from "node:url";
 import { toJson } from "./json.js";
-import { dataHome } from "./paths.js";
-import { writeDefaultConfig } from "./config.js";
+import { dataHome, DEFAULT_LOOPBACK_PORT } from "./paths.js";
+import { redirectUriFor, writeDefaultConfig } from "./config.js";
 import {
   beginConnect,
   completeConnect,
   connectionStatus,
   disconnectOrg,
+  pendingCompletion,
   readDocument,
+  readPatient,
   readSection,
   refreshOrgs,
   searchOrgs,
@@ -56,6 +58,9 @@ export async function run(argv: string[], ctx: AppContext = { home: dataHome() }
           home: ctx.home,
           keyBackend: backend,
           redirectUri: config.redirectUri,
+          sandboxRedirectUri: redirectUriFor(config, "sandbox"),
+          productionRedirectUri: redirectUriFor(config, "production"),
+          loopbackPort: config.loopbackPort ?? DEFAULT_LOOPBACK_PORT,
           authMode: config.authMode,
           tokenAuthMethod: config.tokenAuthMethod,
           sandboxClientId: config.sandboxClientId ?? config.clientId ?? "",
@@ -89,20 +94,38 @@ export async function run(argv: string[], ctx: AppContext = { home: dataHome() }
     }
     if (command === "connect") {
       const flags = [sub, ...rest].filter((item): item is string => Boolean(item));
-      const org = flagValue(flags, "--org");
-      if (!org) throw new Error("Usage: mychart-fhir connect --org <organization-id>");
       const pasted = flagValue(flags, "--callback-url");
       if (pasted) {
         process.stdout.write(toJson(await completeConnect(ctx, pasted)) + "\n");
         return 0;
       }
+      const org = flagValue(flags, "--org");
+      if (!org) throw new Error("Usage: mychart-fhir connect --org <organization-id>");
+      const noBrowser = flags.includes("--no-browser");
       const result = await beginConnect(ctx, org, {
-        wait: !flags.includes("--no-wait"),
-        openBrowser: !flags.includes("--no-browser"),
+        wait: false,
+        openBrowser: !noBrowser,
         timeoutMs: (flagNumber(flags, "--timeout") ?? 600) * 1000,
       });
       process.stderr.write(`${result.authorizationUrl}\n`);
-      process.stdout.write(toJson(result) + "\n");
+      const redirect = new URL(result.authorizationUrl).searchParams.get("redirect_uri") ?? "";
+      if (redirect.startsWith("https:")) {
+        process.stderr.write(
+          "This sign-in uses an https redirect. Leave this process running so it can receive the code forwarded to 127.0.0.1.\n",
+        );
+      }
+      if (noBrowser || flags.includes("--no-wait")) {
+        process.stderr.write(
+          "Waiting for the sign-in redirect. This process is the loopback listener and stays running until the redirect arrives or the timeout elapses.\n",
+        );
+      }
+      const completion = pendingCompletion();
+      if (!completion) {
+        process.stdout.write(toJson(result) + "\n");
+        return 0;
+      }
+      const connection = await completion;
+      process.stdout.write(toJson({ ...result, status: "connected", connection }) + "\n");
       return 0;
     }
     if (command === "status") {
@@ -116,10 +139,16 @@ export async function run(argv: string[], ctx: AppContext = { home: dataHome() }
     }
     if (command === "fetch") {
       const kind = sub;
-      if (!kind || !(kind in FETCH_SECTIONS)) {
-        throw new Error(`Usage: mychart-fhir fetch <${Object.keys(FETCH_SECTIONS).join("|")}> [--since YYYY-MM-DD] [--org id]`);
-      }
       const flags = rest;
+      if (kind === "patient") {
+        process.stdout.write(toJson(await readPatient(ctx, flagValue(flags, "--org"))) + "\n");
+        return 0;
+      }
+      if (!kind || !(kind in FETCH_SECTIONS)) {
+        throw new Error(
+          `Usage: mychart-fhir fetch <patient|${Object.keys(FETCH_SECTIONS).join("|")}> [--since YYYY-MM-DD] [--org id]`,
+        );
+      }
       const section = FETCH_SECTIONS[kind]!;
       if (kind === "documents" && flagValue(flags, "--id")) {
         process.stdout.write(
@@ -208,14 +237,20 @@ function helpText(): string {
   orgs refresh
   orgs search <name>
   connect --org <organization-id> [--no-browser] [--no-wait] [--timeout seconds]
-  connect --org <organization-id> --callback-url <redirect-url>
+  connect --callback-url <redirect-url>
   status
   disconnect [--org <organization-id>]
+  fetch patient [--org id]
   fetch <labs|vitals|medications|conditions|allergies|immunizations|procedures|encounters|reports|documents>
         [--since YYYY-MM-DD] [--until YYYY-MM-DD] [--org id] [--limit n]
   fetch documents --id <document-id>
   whats-new --since YYYY-MM-DD [--until YYYY-MM-DD] [--org id] [--out file]
   export --since YYYY-MM-DD --out file [--org id]
+
+connect prints the MyChart URL and keeps listening until the redirect arrives.
+--no-browser skips opening a browser. --no-wait does not exit early: this process
+is the loopback listener. --callback-url accepts the loopback URL or the https
+Pages URL (code and state query parameters).
 
 Data and tokens stay under MYCHART_FHIR_HOME (default ~/.mychart-fhir).
 The MCP server is \`mychart-fhir-mcp\` (stdio).
