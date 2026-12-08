@@ -72,7 +72,11 @@ Do this yourself. Nothing in this repo can create the client ID.
    - Binary.Read (Clinical Notes) (R4)
    - Binary.Read (Labs) (R4), if you want note or result text rather than metadata only
 5. Do not select Create, Update, or Delete.
-6. Redirect URI: `http://127.0.0.1:8787/callback`
+6. Redirect URIs. Register both of these on the app, exactly as written:
+   - Sandbox and local development: `http://127.0.0.1:8787/callback`
+   - Production: `https://elderibeiro.github.io/mychart-fhir-mcp/callback/`
+
+   The production value includes the trailing slash. Epic matches `redirect_uri` character for character, so `productionRedirectUri` in the config has to be that same string. A fork registers its own Pages URL, `https://<github-user>.github.io/<repository>/callback/`, in place of the production value above.
 7. For a monthly unattended pull, mark the app as a **confidential client**, enable persistent access, and enable rolling refresh tokens if the form offers them. Generate the client secret on the Epic site. For a sign-in every time you read, leave it a public client and set `"authMode": "public"` in the config. See [Refresh tokens](#refresh-tokens) below.
 8. Save for the sandbox. Epic says a new draft can take up to an hour to sync to the sandbox.
 9. Put the **non-production client ID** in `sandboxClientId`.
@@ -93,11 +97,12 @@ Epic's sandbox FHIR base URL is `https://fhir.epic.com/interconnect-fhir-oauth/a
 ```bash
 node dist/cli.js orgs search sandbox
 node dist/cli.js connect --org epic-sandbox
+node dist/cli.js fetch patient
 node dist/cli.js fetch labs
 node dist/cli.js status
 ```
 
-`connect` opens MyChart in a browser and waits on `127.0.0.1:8787`. Sign in with a **synthetic** sandbox patient from Epic's [sandbox test data](https://fhir.epic.com/Documentation?docId=testpatients) page. Epic publishes those usernames for developers. One account Epic documents for patient apps is username `fhircamila` and password `epicepic1`. That is Epic's test patient, not a real person. If those credentials have changed, use the list on Epic's page.
+`connect` opens MyChart in a browser and waits on `127.0.0.1:8787`. It prints the MyChart URL before it waits. `connect --no-browser` prints that URL and still waits, so you can paste it into a browser yourself. `connect --no-wait` does the same: the process stays running, because it is the loopback listener. Sign in with a **synthetic** sandbox patient from Epic's [sandbox test data](https://fhir.epic.com/Documentation?docId=testpatients) page. Epic publishes those usernames for developers. One account Epic documents for patient apps is username `fhircamila` and password `epicepic1`. That is Epic's test patient, not a real person. If those credentials have changed, use the list on Epic's page.
 
 Then:
 
@@ -149,18 +154,34 @@ There is no refresh-token grant for a public client in Epic's document, and this
 
 ### Redirect URI
 
-Default: `http://127.0.0.1:8787/callback`.
+Sandbox default: `http://127.0.0.1:8787/callback`.
 
-Epic requires `https` redirect URIs for production web apps, and allows `http` for development. Epic's native-app section is the exception: loopback redirects are accepted for native apps, and Epic says not to ship a localhost URI on an app that will be activated widely at customers. A personal self-hosted app is that native case. Epic's own standalone tutorial uses `http://localhost:3000/...` against the sandbox. This client binds `127.0.0.1` only.
+Epic requires an `https` redirect URI for a production app, and allows `http://127.0.0.1` for development. Register this production callback exactly, including the trailing slash:
 
-If the production registration form rejects the `http://127.0.0.1` URI, put an `https` redirect you control in `redirectUri` and finish sign-in with:
+`https://elderibeiro.github.io/mychart-fhir-mcp/callback/`
+
+Keep the loopback URI registered as well. Sandbox sign-in sends the loopback URI. Production sign-in sends the Pages URI when `productionRedirectUri` is set to that string. The token request sends the same `redirect_uri` as the authorize request.
+
+The Pages URL is a static file, `docs/callback/index.html`. GitHub Pages serves it after a repository admin enables Pages (Settings → Pages → Deploy from a branch → `main` → `/docs`). The file is in the repository; Pages does not publish it until that setting is saved. Forks enable Pages on their own repository and register `https://<github-user>.github.io/<repository>/callback/`.
+
+What the page does:
+
+1. Epic redirects the browser to the Pages URL with `code`, `state`, and, on failure, `error` and `error_description`.
+2. The page reads those parameters, then removes them from the address bar with `history.replaceState`.
+3. It navigates the browser to `http://127.0.0.1:<port>/callback` with the same `code` and `state`. The port is the `.p<port>` suffix on `state` (for example `.p8787`). A missing or invalid suffix uses port 8787. The host is always `127.0.0.1`.
+4. The connector process, still listening from `connect`, checks `state` and exchanges the code.
+5. If that navigation does not happen, the page shows the full callback URL, a copy button, and the command `mychart-fhir connect --callback-url <url>`. An Epic error is shown as plain text and is not forwarded.
 
 ```bash
-node dist/cli.js connect --org <id> --no-wait
-node dist/cli.js connect --org <id> --callback-url 'https://your-host/callback?code=...&state=...'
+node dist/cli.js connect --callback-url 'https://elderibeiro.github.io/mychart-fhir-mcp/callback/?code=...&state=...'
+node dist/cli.js connect --callback-url 'http://127.0.0.1:8787/callback?code=...&state=...'
 ```
 
-The built-in listener cannot receive a non-loopback redirect. An https redirect means you are running something that can see the one-time code. The loopback design avoids that.
+`connect --callback-url` accepts either form. It does not need `--org`; the sign-in that is already in progress has the organization.
+
+Why this relay is safe: Epic's authorization code is single-use and short-lived. The page stores nothing (no cookies, no local storage, no network calls, no third-party scripts). The PKCE code verifier and the client secret stay in the encrypted vault on the computer that started `connect`. The page never receives them. A copied code still has to be exchanged by that computer, with the verifier, before it becomes an access token.
+
+Set a different loopback port with `loopbackPort` or `MYCHART_FHIR_LOOPBACK_PORT`. `connect` puts that port in the `state` suffix so the page forwards to the port this process is listening on.
 
 ## Configuration
 
@@ -170,7 +191,10 @@ The built-in listener cannot receive a non-loopback redirect. An https redirect 
 | --- | --- |
 | `sandboxClientId` | Non-production client ID. Used for `epic-sandbox`. |
 | `productionClientId` | Production client ID. Used for every other organization. |
-| `redirectUri` | Must match the URI registered at Epic. |
+| `redirectUri` | Default `http://127.0.0.1:8787/callback`. Used when the environment-specific URI below is blank. Overridden by `MYCHART_FHIR_REDIRECT_URI`. |
+| `sandboxRedirectUri` | Optional. Sandbox organizations use this instead of `redirectUri`. Overridden by `MYCHART_FHIR_SANDBOX_REDIRECT_URI`. |
+| `productionRedirectUri` | Optional. Production organizations use this instead of `redirectUri`. Set it to `https://elderibeiro.github.io/mychart-fhir-mcp/callback/` (trailing slash). Overridden by `MYCHART_FHIR_PRODUCTION_REDIRECT_URI`. |
+| `loopbackPort` | Port the https callback forwards to. Default `8787`. Overridden by `MYCHART_FHIR_LOOPBACK_PORT`. Ignored when the redirect Epic sees is already a loopback URL; that URL's port is used. |
 | `authMode` | `confidential` (default) or `public`. |
 | `tokenAuthMethod` | `client_secret_basic` (Epic's documented header, secret percent-encoded then base64) or `client_secret_post`. |
 | `directoryUrl` | Default `https://open.epic.com/Endpoints/Brands`. |
@@ -188,8 +212,10 @@ mychart-fhir config set-secret sandbox|production
 mychart-fhir orgs refresh
 mychart-fhir orgs search "Northwestern"
 mychart-fhir connect --org <id>
+mychart-fhir connect --callback-url <redirect-url>
 mychart-fhir status
 mychart-fhir disconnect --org <id>
+mychart-fhir fetch patient
 mychart-fhir fetch labs --since 2026-11-01
 mychart-fhir fetch vitals|medications|conditions|allergies|immunizations|procedures|encounters|reports|documents
 mychart-fhir fetch documents --id <document-id>
@@ -197,7 +223,7 @@ mychart-fhir whats-new --since 2026-11-01
 mychart-fhir export --since 2026-11-01 --out ./export/november.json
 ```
 
-`fetch` names map to Epic sub-APIs. Labs and vitals are both Observation, split by `category=laboratory` and `category=vital-signs`, because Epic requires one of those (or a code) and routes them to different APIs. Procedures are requested twice: orders (SNOMED `103693007`) and surgeries (SNOMED `387713003`). Clinical notes use DocumentReference category `clinical-note`. Dates are `YYYY-MM-DD`.
+`fetch patient` reads the signed-in patient's name, birth date, and gender. Address and phone are not returned. The other `fetch` names map to Epic sub-APIs. Labs and vitals are both Observation, split by `category=laboratory` and `category=vital-signs`, because Epic requires one of those (or a code) and routes them to different APIs. Procedures are requested twice: orders (SNOMED `103693007`) and surgeries (SNOMED `387713003`). Clinical notes use DocumentReference category `clinical-note`. Dates are `YYYY-MM-DD`.
 
 A monthly cron entry, after a confidential connect whose MyChart duration covers the month:
 

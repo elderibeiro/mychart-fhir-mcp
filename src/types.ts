@@ -8,6 +8,15 @@ export type AppConfig = {
   /** Used when the environment-specific client id is blank. */
   clientId?: string;
   redirectUri: string;
+  /** Used for sandbox organizations when set. Otherwise `redirectUri`. */
+  sandboxRedirectUri?: string;
+  /** Used for production organizations when set. Otherwise `redirectUri`. */
+  productionRedirectUri?: string;
+  /**
+   * Loopback port the https callback page forwards to.
+   * Used only when the redirect Epic sees is https. Default 8787.
+   */
+  loopbackPort?: number;
   authMode: AuthMode;
   tokenAuthMethod: TokenAuthMethod;
   directoryUrl: string;

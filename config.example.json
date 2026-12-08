@@ -2,6 +2,8 @@
   "sandboxClientId": "",
   "productionClientId": "",
   "redirectUri": "http://127.0.0.1:8787/callback",
+  "sandboxRedirectUri": "",
+  "productionRedirectUri": "",
   "authMode": "confidential",
   "tokenAuthMethod": "client_secret_basic",
   "directoryUrl": "https://open.epic.com/Endpoints/Brands",

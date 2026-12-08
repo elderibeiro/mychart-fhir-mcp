@@ -1,7 +1,13 @@
 import { homedir } from "node:os";
 import path from "node:path";
 
-export const DEFAULT_REDIRECT_URI = "http://127.0.0.1:8787/callback";
+export const DEFAULT_LOOPBACK_PORT = 8787;
+export const DEFAULT_REDIRECT_URI = `http://127.0.0.1:${DEFAULT_LOOPBACK_PORT}/callback`;
+/**
+ * Canonical GitHub Pages callback for this repository, including the trailing slash.
+ * Forks host the same `docs/callback/index.html` on their own Pages site and register that URL instead.
+ */
+export const PAGES_REDIRECT_URI = "https://elderibeiro.github.io/mychart-fhir-mcp/callback/";
 export const BRANDS_URL = "https://open.epic.com/Endpoints/Brands";
 export const R4_ENDPOINTS_URL = "https://open.epic.com/Endpoints/R4";
 export const USER_AGENT = "mychart-fhir-mcp/0.1.0 (self-hosted; read-only patient SMART on FHIR)";

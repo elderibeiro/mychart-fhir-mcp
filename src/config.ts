@@ -3,6 +3,7 @@ import path from "node:path";
 import { AppError } from "./errors.js";
 import {
   BRANDS_URL,
+  DEFAULT_LOOPBACK_PORT,
   DEFAULT_REDIRECT_URI,
   R4_ENDPOINTS_URL,
   configPath,
@@ -24,7 +25,7 @@ export async function loadConfig(home: string): Promise<AppConfig> {
   try {
     raw = await readFile(file, "utf8");
   } catch (error) {
-    if (isNotFound(error)) return { ...DEFAULT_CONFIG };
+    if (isNotFound(error)) return normalizeConfig({});
     throw error;
   }
   let parsed: unknown;
@@ -45,14 +46,26 @@ export function normalizeConfig(value: unknown): AppConfig {
   const tokenMethod = optionalString(record.tokenAuthMethod);
   const tokenAuthMethod: TokenAuthMethod =
     tokenMethod === "client_secret_post" ? "client_secret_post" : "client_secret_basic";
-  const redirectUri = optionalString(record.redirectUri) || DEFAULT_REDIRECT_URI;
+  const redirectUri = envString("MYCHART_FHIR_REDIRECT_URI") || optionalString(record.redirectUri) || DEFAULT_REDIRECT_URI;
   assertLoopbackOrHttps(redirectUri);
+  const sandboxRedirectUri = blankToUndefined(
+    envString("MYCHART_FHIR_SANDBOX_REDIRECT_URI") || optionalString(record.sandboxRedirectUri),
+  );
+  const productionRedirectUri = blankToUndefined(
+    envString("MYCHART_FHIR_PRODUCTION_REDIRECT_URI") || optionalString(record.productionRedirectUri),
+  );
+  if (sandboxRedirectUri) assertLoopbackOrHttps(sandboxRedirectUri);
+  if (productionRedirectUri) assertLoopbackOrHttps(productionRedirectUri);
+  const loopbackPort = parsePort(envString("MYCHART_FHIR_LOOPBACK_PORT") ?? record.loopbackPort);
   const maxAge = record.directoryMaxAgeHours;
   return {
     sandboxClientId: blankToUndefined(optionalString(record.sandboxClientId)),
     productionClientId: blankToUndefined(optionalString(record.productionClientId)),
     clientId: blankToUndefined(optionalString(record.clientId)),
     redirectUri,
+    sandboxRedirectUri,
+    productionRedirectUri,
+    loopbackPort,
     authMode: authMode as AuthMode,
     tokenAuthMethod,
     directoryUrl: optionalString(record.directoryUrl) || BRANDS_URL,
@@ -60,6 +73,16 @@ export function normalizeConfig(value: unknown): AppConfig {
     directoryMaxAgeHours:
       typeof maxAge === "number" && Number.isFinite(maxAge) && maxAge > 0 ? maxAge : 168,
   };
+}
+
+export function redirectUriFor(config: AppConfig, environment: EnvironmentName): string {
+  if (environment === "sandbox" && config.sandboxRedirectUri) return config.sandboxRedirectUri;
+  if (environment === "production" && config.productionRedirectUri) return config.productionRedirectUri;
+  return config.redirectUri;
+}
+
+export function relayLoopbackPort(config: AppConfig): number {
+  return config.loopbackPort ?? DEFAULT_LOOPBACK_PORT;
 }
 
 export function clientIdFor(config: AppConfig, environment: EnvironmentName): string {
@@ -90,6 +113,8 @@ export async function writeDefaultConfig(home: string): Promise<string> {
     ...DEFAULT_CONFIG,
     sandboxClientId: "",
     productionClientId: "",
+    sandboxRedirectUri: "",
+    productionRedirectUri: "",
   };
   await writeFile(file, `${JSON.stringify(example, null, 2)}\n`, { mode: 0o600 });
   return file;
@@ -109,6 +134,20 @@ export function assertLoopbackOrHttps(redirectUri: string): void {
     "redirectUri must be a loopback URL (http://127.0.0.1:<port>/callback) or an https URL.",
     "CONFIG",
   );
+}
+
+function envString(name: string): string | undefined {
+  const value = process.env[name];
+  return typeof value === "string" && value.trim() ? value.trim() : undefined;
+}
+
+function parsePort(value: unknown): number | undefined {
+  if (value === undefined || value === "") return undefined;
+  const parsed = typeof value === "number" ? value : typeof value === "string" && /^\d{1,5}$/.test(value) ? Number(value) : NaN;
+  if (!Number.isInteger(parsed) || parsed < 1 || parsed > 65535) {
+    throw new AppError("loopbackPort must be an integer from 1 to 65535.", "CONFIG");
+  }
+  return parsed;
 }
 
 function optionalString(value: unknown): string | undefined {
