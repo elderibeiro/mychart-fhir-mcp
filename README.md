@@ -20,7 +20,7 @@ This project is the patient-authorized, self-hosted alternative you can run now:
 - Chart JSON is returned to the assistant you attached, and `export` writes a file. It is not uploaded by this program. Your assistant vendor may log tool results.
 - The organization directory is Epic's public list of FHIR base URLs. It is cached locally. Epic asks apps not to query `open.epic.com` on every request.
 
-See [SECURITY.md](SECURITY.md).
+See [SECURITY.md](SECURITY.md). The public terms and privacy notice is [https://elderibeiro.github.io/mychart-fhir-mcp/terms/](https://elderibeiro.github.io/mychart-fhir-mcp/terms/).
 
 ## Disclaimer
 
@@ -77,6 +77,8 @@ Do this yourself. Nothing in this repo can create the client ID.
    - Production: `https://elderibeiro.github.io/mychart-fhir-mcp/callback/`
 
    The production value includes the trailing slash. Epic matches `redirect_uri` character for character, so `productionRedirectUri` in the config has to be that same string. A fork registers its own Pages URL, `https://<github-user>.github.io/<repository>/callback/`, in place of the production value above.
+
+   Terms and Conditions Secure URL, required before production: [https://elderibeiro.github.io/mychart-fhir-mcp/terms/](https://elderibeiro.github.io/mychart-fhir-mcp/terms/). Use that exact string, including the trailing slash. A fork hosts its own copy at `https://<github-user>.github.io/<repository>/terms/`.
 7. For a monthly unattended pull, mark the app as a **confidential client**, enable persistent access, and enable rolling refresh tokens if the form offers them. Generate the client secret on the Epic site. For a sign-in every time you read, leave it a public client and set `"authMode": "public"` in the config. See [Refresh tokens](#refresh-tokens) below.
 8. Save for the sandbox. Epic says a new draft can take up to an hour to sync to the sandbox.
 9. Put the **non-production client ID** in `sandboxClientId`.
@@ -304,4 +306,4 @@ Tests use fixtures. They do not call Epic and they do not contain real charts. C
 
 ## License
 
-[Apache-2.0](LICENSE).
+[Apache-2.0](LICENSE). The terms and privacy notice patients and Epic's production form can open is [https://elderibeiro.github.io/mychart-fhir-mcp/terms/](https://elderibeiro.github.io/mychart-fhir-mcp/terms/).

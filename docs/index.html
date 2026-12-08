@@ -2,14 +2,20 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="referrer" content="no-referrer">
-  <meta name="robots" content="noindex">
   <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'none'; style-src 'none'; img-src 'none'; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'">
-  <title>mychart-fhir-mcp callback</title>
+  <title>mychart-fhir-mcp</title>
 </head>
 <body>
-  <h1>mychart-fhir-mcp</h1>
-  <p>This site hosts the static SMART on FHIR redirect for a self-hosted MyChart connector.</p>
-  <p>The callback is the <code>callback/</code> path on this site, with the trailing slash. The page stores nothing. It forwards a one-time authorization code to 127.0.0.1 on your computer.</p>
+  <main>
+    <h1>mychart-fhir-mcp</h1>
+    <p>A self-hosted connector that reads your own Epic MyChart record on your own computer. This site only hosts static pages for that connector. It does not store health data.</p>
+    <ul>
+      <li><a href="https://github.com/elderibeiro/mychart-fhir-mcp">Source repository</a></li>
+      <li><a href="terms/">Terms and privacy</a> — <a href="https://elderibeiro.github.io/mychart-fhir-mcp/terms/">https://elderibeiro.github.io/mychart-fhir-mcp/terms/</a></li>
+      <li><a href="callback/">Sign-in callback</a>. The page stores nothing. It forwards a one-time code to 127.0.0.1 on your computer. How it works: <a href="https://github.com/elderibeiro/mychart-fhir-mcp#redirect-uri">redirect URI notes in the README</a>.</li>
+    </ul>
+  </main>
 </body>
 </html>
